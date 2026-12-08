@@ -1,6 +1,7 @@
 export const DB_NAME = "inficraft";
-export const IDB_VERSION = 1;
+export const IDB_VERSION = 2;
 export const META_STORE = "meta";
+export const ENTITIES_STORE = "entities";
 export const SCHEMA_VERSION_KEY = "schemaVersion";
 export const WORLD_TIME_KEY = "worldTime";
 
@@ -77,6 +78,9 @@ function openDatabase(): Promise<IDBDatabase> {
       const db = request.result;
       if (!db.objectStoreNames.contains(META_STORE)) {
         db.createObjectStore(META_STORE);
+      }
+      if (!db.objectStoreNames.contains(ENTITIES_STORE)) {
+        db.createObjectStore(ENTITIES_STORE, { keyPath: "id" });
       }
     };
 

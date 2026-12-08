@@ -6,8 +6,9 @@ import {
   toWorldTimeRecord,
   type WorldClock,
 } from "./core/time.ts";
+import { createSpace, type Space } from "./render/space.ts";
 
-function startMainLoop(db: IDBDatabase, clock: WorldClock): void {
+function startMainLoop(db: IDBDatabase, clock: WorldClock, space: Space): void {
   const persistTime = createPersister(() => {
     clock.updatedAt = Date.now();
     return saveWorldTime(db, toWorldTimeRecord(clock));
@@ -22,6 +23,7 @@ function startMainLoop(db: IDBDatabase, clock: WorldClock): void {
     lastFrameTime = nowPerf;
 
     advanceWorldClock(clock, deltaMs);
+    space.app.render();
 
     if (nowPerf - lastSaveTime >= AUTO_SAVE_INTERVAL_MS) {
       lastSaveTime = nowPerf;
@@ -46,7 +48,11 @@ async function bootstrap(): Promise<void> {
   const clock = createWorldClock(savedTime);
   console.info(`[Inficraft] World clock loaded at tick ${clock.tick}`);
 
-  startMainLoop(db, clock);
+  const appContainer = document.getElementById("app") ?? document.body;
+  const space = await createSpace(appContainer);
+  console.info("[Inficraft] Empty space opened");
+
+  startMainLoop(db, clock, space);
 }
 
 bootstrap();

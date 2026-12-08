@@ -10,6 +10,7 @@
     "format": "prettier --write ."
   },
   "devDependencies": {
+    "pixi.js": "^8.23.0",
     "prettier": "^3.10.2",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
