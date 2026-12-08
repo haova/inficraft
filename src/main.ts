@@ -1,12 +1,52 @@
-import { initDb } from "./core/db.ts";
+import { createPersister, initDb, loadWorldTime, saveWorldTime } from "./core/db.ts";
+import {
+  AUTO_SAVE_INTERVAL_MS,
+  advanceWorldClock,
+  createWorldClock,
+  toWorldTimeRecord,
+  type WorldClock,
+} from "./core/time.ts";
+
+function startMainLoop(db: IDBDatabase, clock: WorldClock): void {
+  const persistTime = createPersister(() => {
+    clock.updatedAt = Date.now();
+    return saveWorldTime(db, toWorldTimeRecord(clock));
+  });
+
+  const startGapMs = Math.max(0, Date.now() - clock.updatedAt);
+  let lastFrameTime = performance.now() - startGapMs;
+  let lastSaveTime = lastFrameTime;
+
+  function frame(nowPerf: number): void {
+    const deltaMs = nowPerf - lastFrameTime;
+    lastFrameTime = nowPerf;
+
+    advanceWorldClock(clock, deltaMs);
+
+    if (nowPerf - lastSaveTime >= AUTO_SAVE_INTERVAL_MS) {
+      lastSaveTime = nowPerf;
+      persistTime();
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+}
 
 async function bootstrap(): Promise<void> {
-  const { schemaVersion, issue } = await initDb();
+  const { db, schemaVersion, issue } = await initDb();
   if (issue) {
     console.error("[World Issue][DB]", issue);
   } else {
     console.info(`[Inficraft] DB ready (schemaVersion: ${schemaVersion})`);
   }
+
+  const savedTime = await loadWorldTime(db);
+  const clock = createWorldClock(savedTime);
+  console.info(`[Inficraft] World clock loaded at tick ${clock.tick}`);
+
+  startMainLoop(db, clock);
 }
 
-void bootstrap();
+bootstrap();

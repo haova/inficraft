@@ -2,6 +2,13 @@ export const DB_NAME = "inficraft";
 export const IDB_VERSION = 1;
 export const META_STORE = "meta";
 export const SCHEMA_VERSION_KEY = "schemaVersion";
+export const WORLD_TIME_KEY = "worldTime";
+
+export interface WorldTimeRecord {
+  tick: number;
+  updatedAt: number;
+  genesisAt: number;
+}
 
 export interface MigrationContext {
   tx: IDBTransaction;
@@ -18,7 +25,19 @@ export interface DbInitResult {
   issue: string | null;
 }
 
-export const migrations: Migration[] = [];
+export const migrations: Migration[] = [
+  async (ctx) => {
+    const existing = await ctx.get<WorldTimeRecord>(META_STORE, WORLD_TIME_KEY);
+    if (!existing) {
+      const now = Date.now();
+      await ctx.set(META_STORE, WORLD_TIME_KEY, {
+        tick: 0,
+        updatedAt: now,
+        genesisAt: now,
+      } satisfies WorldTimeRecord);
+    }
+  },
+];
 
 function toPromise<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -140,4 +159,58 @@ export async function runMigrations(db: IDBDatabase, steps: readonly Migration[]
 export async function initDb(steps: readonly Migration[] = migrations): Promise<DbInitResult> {
   const db = await openDatabase();
   return runMigrations(db, steps);
+}
+
+export async function loadWorldTime(db: IDBDatabase): Promise<WorldTimeRecord | undefined> {
+  const tx = db.transaction(META_STORE, "readonly");
+  const value = await toPromise(tx.objectStore(META_STORE).get(WORLD_TIME_KEY) as IDBRequest<unknown>);
+  await waitForTransaction(tx);
+  if (
+    value &&
+    typeof value === "object" &&
+    "tick" in value &&
+    "updatedAt" in value &&
+    "genesisAt" in value &&
+    typeof value.tick === "number" &&
+    typeof value.updatedAt === "number" &&
+    typeof value.genesisAt === "number"
+  ) {
+    return value as WorldTimeRecord;
+  }
+  return undefined;
+}
+
+export async function saveWorldTime(db: IDBDatabase, record: WorldTimeRecord): Promise<void> {
+  const tx = db.transaction(META_STORE, "readwrite");
+  await toPromise(tx.objectStore(META_STORE).put(record, WORLD_TIME_KEY));
+  await waitForTransaction(tx);
+}
+
+export function createPersister(
+  persist: () => Promise<void>,
+  onError: (error: unknown) => void = (error) => {
+    console.error("[World Issue][DB]", error);
+  },
+): () => void {
+  let saving = false;
+  let pending = false;
+
+  const run = () => {
+    if (saving) {
+      pending = true;
+      return;
+    }
+    saving = true;
+    persist()
+      .catch(onError)
+      .finally(() => {
+        saving = false;
+        if (pending) {
+          pending = false;
+          run();
+        }
+      });
+  };
+
+  return run;
 }

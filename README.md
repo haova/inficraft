@@ -1,6 +1,6 @@
 # Inficraft
 
-_..._
+An ever-evolving game where coding and playing happen together. Every run continues the same saved progress—bugs are simply world issues to fix in code as the game grows.
 
 Directory structure:
 
@@ -17,7 +17,7 @@ Directory structure:
 
 Tech stack:
 
-- PL: JavaScript (ES Modules)
+- PL: TypeScript (ES Modules)
 - Engine: PixiJS
 - Dev Server / Bundler: Vite (HMR)
 - DB: IndexedDB
