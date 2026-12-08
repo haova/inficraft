@@ -1,3 +1,5 @@
+import type { EntityBase } from "./entity.ts";
+
 export const DB_NAME = "inficraft";
 export const IDB_VERSION = 2;
 export const META_STORE = "meta";
@@ -187,6 +189,19 @@ export async function loadWorldTime(db: IDBDatabase): Promise<WorldTimeRecord | 
 export async function saveWorldTime(db: IDBDatabase, record: WorldTimeRecord): Promise<void> {
   const tx = db.transaction(META_STORE, "readwrite");
   await toPromise(tx.objectStore(META_STORE).put(record, WORLD_TIME_KEY));
+  await waitForTransaction(tx);
+}
+
+export async function loadEntity<T extends EntityBase>(db: IDBDatabase, id: string): Promise<T | undefined> {
+  const tx = db.transaction(ENTITIES_STORE, "readonly");
+  const value = await toPromise(tx.objectStore(ENTITIES_STORE).get(id) as IDBRequest<T | undefined>);
+  await waitForTransaction(tx);
+  return value;
+}
+
+export async function saveEntity<T extends EntityBase>(db: IDBDatabase, entity: T): Promise<void> {
+  const tx = db.transaction(ENTITIES_STORE, "readwrite");
+  await toPromise(tx.objectStore(ENTITIES_STORE).put(entity));
   await waitForTransaction(tx);
 }
 
